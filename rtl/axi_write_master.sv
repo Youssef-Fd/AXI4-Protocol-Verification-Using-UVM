@@ -128,7 +128,7 @@ module axi_write_master #(
                             WDATA  <= FIFO_RDATA;
 							FIFO_RD_EN <= 1'b1;
                             WVALID <= 1'b1;
-                            //WLAST <= (BURST_LEN == 8'd1);
+                            WLAST <= (BURST_LEN == 8'd1);
 							beat_cnt <= beat_cnt + 1;
                             STATE <= WRITE_1;
                         end 
