@@ -118,6 +118,39 @@
 
     modport monitor_mp(clocking monitor_cb,input clk,reset);
 
+        // ---------------- Protocol checkers ----------------
+    logic [8:0] beat;
+    always_ff @(posedge clk or posedge reset) begin
+      if (reset)                 beat <= '0;
+      else if (WVALID && WREADY) beat <= WLAST ? '0 : beat + 1'b1;
+    end
+
+    // Write address channel: stable while stalled
+    a_aw_stable: assert property (@(posedge clk) disable iff (reset)
+      (AWVALID && !AWREADY) |=> (AWVALID && $stable(AWADDR) && $stable(AWLEN)));
+
+    // Write data channel: stable while stalled
+    a_w_stable: assert property (@(posedge clk) disable iff (reset)
+      (WVALID && !WREADY) |=> (WVALID && $stable(WDATA) && $stable(WLAST)));
+
+    // WLAST only on the final beat (same-cycle check)
+    a_wlast: assert property (@(posedge clk) disable iff (reset)
+      (WVALID && WREADY) |-> (WLAST == (beat == AWLEN)));
+
+    // Read side: same ideas
+    a_ar_stable: assert property (@(posedge clk) disable iff (reset)
+      (ARVALID && !ARREADY) |=> (ARVALID && $stable(ARADDR) && $stable(ARLEN)));
+
+    // Cover properties: prove the scenarios actually happened
+    c_single_beat: cover property (@(posedge clk) disable iff (reset)
+      WVALID && WREADY && WLAST && AWLEN == 0);
+
+    c_w_stall: cover property (@(posedge clk) disable iff (reset)
+      WVALID && !WREADY);
+      
+    c_aw_stall: cover property (@(posedge clk) disable iff (reset)
+      AWVALID && !AWREADY);
+
   endinterface
 
 
