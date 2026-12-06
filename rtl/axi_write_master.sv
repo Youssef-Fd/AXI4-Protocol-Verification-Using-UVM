@@ -10,7 +10,7 @@
 // Target Devices: 
 // Tool Versions: 
 // Description: 
-// q
+// 
 // Dependencies: 
 // 
 // Revision:
@@ -22,7 +22,8 @@
 module axi_write_master #(
 	parameter ADDR_WIDTH = 32,
 	parameter DATA_WIDTH = 32,
-	parameter STRB_WIDTH = DATA_WIDTH/8
+	parameter STRB_WIDTH = DATA_WIDTH/8,
+    parameter [1:0] BURST_TYPE = 2'b01
 )(
     input  logic                  clk,
     input  logic                  rst,          
@@ -32,7 +33,7 @@ module axi_write_master #(
     output logic                  write_err,       
 
     input  logic [ADDR_WIDTH-1:0] ADDR,  
-	input  logic [7:0]            BURST_LEN,
+    input  logic [7:0]            BURST_LEN,
 
     // FIFO interface
     input  logic [DATA_WIDTH-1:0] FIFO_RDATA,
@@ -63,8 +64,9 @@ module axi_write_master #(
     // --------------------------------------------
     // AXI fixed values
     // --------------------------------------------
+    assign AWLEN   = BURST_LEN - 1;
     assign AWSIZE  = $clog2(STRB_WIDTH);   // 2 for 4B, 3 for 8B
-    assign AWBURST = 2'b01;                // INCR burst
+    assign AWBURST = BURST_TYPE;                // INCR burst
     assign WSTRB   = {STRB_WIDTH{1'b1}};
 
    
@@ -84,7 +86,6 @@ module axi_write_master #(
         if (rst) begin
             STATE      <= IDLE_0;
             AWVALID    <= 1'b0;
-            AWLEN      <= 8'b0;
             WVALID     <= 1'b0;
             WLAST      <= 1'b0;
             BREADY     <= 1'b0;
@@ -102,7 +103,7 @@ module axi_write_master #(
             case (STATE)
                 IDLE_0: begin
                     BREADY <= 1'b0;
-                    if (write_en && !done) begin
+                    if (write_en) begin
                         STATE <= IDLE_1;   // one-cycle delay to clear old status
                     end
                 end
@@ -113,7 +114,6 @@ module axi_write_master #(
                     beat_cnt <= 8'b0;
                     if (write_en) begin
                         AWADDR  <= ADDR;
-                        AWLEN   <= BURST_LEN - 1;
                         AWVALID <= 1'b1;
                         STATE   <= WRITE_0;
                     end
