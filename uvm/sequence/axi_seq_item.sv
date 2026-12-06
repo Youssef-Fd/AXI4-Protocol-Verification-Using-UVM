@@ -80,7 +80,12 @@
         rand bit                       RVALID;
         bit                            RREADY;
 
-        constraint c_mode { write_en || read_en; }
+        // Signals for monitor
+        bit [31:0] wq[$];
+        bit [31:0] rq[$];
+        bit        is_write;
+
+        constraint c_mode { (reset == 0) -> write_en || read_en; }
 
         constraint c_wlen {
             WRITE_BURST_LEN dist {
