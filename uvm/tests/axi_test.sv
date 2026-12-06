@@ -41,9 +41,9 @@
 
         task run_phase(uvm_phase phase);
 
-            sequence_0 seq;
+            sequence_rand seq;
             phase.raise_objection(this);
-            seq = sequence_0::type_id::create("seq",this);
+            seq = sequence_rand::type_id::create("seq",this);
             seq.start(env.agent.sequencer);
           #100;
             phase.drop_objection(this);
