@@ -68,6 +68,7 @@
                 while (!(vif.monitor_cb.AWVALID && vif.monitor_cb.AWREADY));
 
                 xtn.write_en = 1;
+                xtn.is_write = 1;
 
                 xtn.AWADDR  = vif.monitor_cb.AWADDR;
                 xtn.AWLEN   = vif.monitor_cb.AWLEN;
@@ -82,17 +83,17 @@
                     do @(vif.monitor_cb);
                     while (!(vif.monitor_cb.WVALID && vif.monitor_cb.WREADY));
 
-                    //xtn.WDATA.push_back(vif.monitor_cb.WDATA);
-                    //xtn.WSTRB.push_back(vif.monitor_cb.WSTRB);
-
                     xtn.WDATA = vif.monitor_cb.WDATA;
                     xtn.WSTRB = vif.monitor_cb.WSTRB;
+                    xtn.wq.push_back(vif.monitor_cb.WDATA);
 
-                    if (i != xtn.AWLEN && vif.monitor_cb.WLAST)
-                        `uvm_error("MASTER_MON_WRITE", "WLAST asserted early")
+                    if (i != xtn.AWLEN && vif.monitor_cb.WLAST) begin
+                        `uvm_error("MASTER_MON_WRITE", "WLAST asserted early");
+                    end
 
-                    if (i == xtn.AWLEN && !vif.monitor_cb.WLAST)
-                        `uvm_error("MASTER_MON_WRITE", "WLAST missing on final beat")
+                    if (i == xtn.AWLEN && !vif.monitor_cb.WLAST) begin
+                        `uvm_error("MASTER_MON_WRITE", "WLAST missing on final beat");
+                    end
                 end
 
                 // ---------------- B ----------------
@@ -119,7 +120,8 @@
                 do @(vif.monitor_cb);
                 while (!(vif.monitor_cb.ARVALID && vif.monitor_cb.ARREADY));
 
-                xtn.read_en = 0;
+                xtn.read_en  = 0;
+                xtn.is_write = 0;
 
                 xtn.ARADDR  = vif.monitor_cb.ARADDR;
                 xtn.ARLEN   = vif.monitor_cb.ARLEN;
@@ -131,15 +133,18 @@
                     do @(vif.monitor_cb);
                     while (!(vif.monitor_cb.RVALID && vif.monitor_cb.RREADY));
 
-                    //xtn.RDATA.push_back(vif.monitor_cb.RDATA);
+                    
                     xtn.RDATA = vif.monitor_cb.RDATA;
                     xtn.RRESP = vif.monitor_cb.RRESP;
+                    xtn.rq.push_back(vif.monitor_cb.RDATA);
 
-                    if (i != xtn.ARLEN && vif.monitor_cb.RLAST)
-                        `uvm_error("MASTER_MON_READ", "RLAST asserted early")
+                    if (i != xtn.ARLEN && vif.monitor_cb.RLAST) begin
+                        `uvm_error("MASTER_MON_READ", "RLAST asserted early");
+                    end
 
-                    if (i == xtn.ARLEN && !vif.monitor_cb.RLAST)
-                        `uvm_error("MASTER_MON_READ", "RLAST missing on final beat")
+                    if (i == xtn.ARLEN && !vif.monitor_cb.RLAST) begin
+                        `uvm_error("MASTER_MON_READ", "RLAST missing on final beat");
+                    end
                 end
 
                 item_collected_port.write(xtn);
