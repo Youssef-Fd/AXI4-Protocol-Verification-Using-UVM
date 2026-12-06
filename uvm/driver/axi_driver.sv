@@ -1,50 +1,70 @@
-`ifndef AXI_AGENT_SV
-  `define AXI_AGENT_SV
+`ifndef AXI_DRIVER_SV
+  `define AXI_DRIVER_SV
 
+    `include "C:/Users/Lenovo/Documents/QuestaSim_AXI4_UVM/axi_if.sv"
     `include "C:/Users/Lenovo/Documents/QuestaSim_AXI4_UVM/axi_seq_item.sv"
-    `include "C:/Users/Lenovo/Documents/QuestaSim_AXI4_UVM/axi_sequence.sv"
-    `include "C:/Users/Lenovo/Documents/QuestaSim_AXI4_UVM/axi_sequencer.sv"
-    `include "C:/Users/Lenovo/Documents/QuestaSim_AXI4_UVM/axi_driver.sv"
-    `include "C:/Users/Lenovo/Documents/QuestaSim_AXI4_UVM/axi_monitor.sv"
 
-    class axi_agent extends uvm_agent;
-        
-        `uvm_component_utils(axi_agent)
 
-        axi_driver    driver;
-        axi_sequencer sequencer;
-        axi_monitor   monitor;
+    `define DRIV_IF vif.driver_cb
 
-        uvm_analysis_port#(axi_seq_item) item_collected_port;
+    import uvm_pkg::*;
+    `include "uvm_macros.svh"
+
+    class axi_driver extends uvm_driver #(axi_seq_item);
+    
+        `uvm_component_utils(axi_driver)
+        virtual axi_if vif;
+
+        axi_seq_item req;
 
         function new(string name, uvm_component parent);
             super.new(name, parent);
-            item_collected_port = new("item_collected_port", this);
         endfunction
 
         function void build_phase(uvm_phase phase);
-
             super.build_phase(phase);
-
-            monitor  = axi_monitor::type_id::create("monitor", this);
-
-            if(get_is_active() == UVM_ACTIVE) begin
-                sequencer = axi_sequencer::type_id::create("sequencer", this);
-                driver   = axi_driver::type_id::create("driver", this);
+            if(!uvm_config_db#(virtual axi_if)::get(this, "", "vif", vif)) begin
+                `uvm_fatal("NO_VIF", {"Virtual interface must be set for:", get_full_name(), ".vif"});
             end
-
         endfunction
 
-        function void connect_phase(uvm_phase phase);
+        virtual task run_phase(uvm_phase phase);
 
-            monitor.item_collected_port.connect(item_collected_port);
-            
-            if(get_is_active() == UVM_ACTIVE) begin
-                driver.seq_item_port.connect(sequencer.seq_item_export);
+            wait (vif.reset === 1'b0);
+            forever begin
+                req = axi_seq_item::type_id::create("req");
+                seq_item_port.get_next_item(req);
+                //`uvm_info("SEQ", $sformatf("sending burst: addr=0x%0h len=%0d", req.ADDR, req.WRITE_BURST_LEN), UVM_LOW)
+                drive(req);
+                seq_item_port.item_done();
             end
 
-        endfunction
+        endtask
+
+        virtual task drive(axi_seq_item req);
+
+            @(`DRIV_IF);
+
+            `DRIV_IF.WRITE_ADDR       <= req.WRITE_ADDR;
+            `DRIV_IF.WRITE_BURST_LEN  <= req.WRITE_BURST_LEN;
+            `DRIV_IF.write_en         <= req.write_en;
+            if(req.write_en) begin
+                repeat(2) @(`DRIV_IF);
+                `DRIV_IF.write_en <= 0;
+                while (!`DRIV_IF.done_writing) @(`DRIV_IF);
+            end
+
+            `DRIV_IF.READ_ADDR       <= req.READ_ADDR;
+            `DRIV_IF.READ_BURST_LEN  <= req.READ_BURST_LEN;
+            `DRIV_IF.read_en         <= req.read_en;
+            if(req.read_en) begin
+                repeat(2) @(`DRIV_IF);
+                `DRIV_IF.read_en <= 0;
+                while (!`DRIV_IF.done_reading) @(`DRIV_IF);
+            end
+
+        endtask
 
     endclass
 
-`endif    
+`endif
