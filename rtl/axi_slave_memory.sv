@@ -20,9 +20,11 @@
 //////////////////////////////////////////////////////////////////////////////////
 
 module axi_slave_memory #(
-    parameter ADDR_WIDTH = 32,
-    parameter DATA_WIDTH = 32,
-    parameter MEM_DEPTH  = 1024          // number of 32-bit words
+    parameter ADDR_WIDTH   = 32,
+    parameter DATA_WIDTH   = 32,
+    parameter MEM_DEPTH    = 1024,        // number of 32-bit words
+    parameter INIT_ENABLE  = 0,           // 1 = preload mem[] at power-up
+    parameter [DATA_WIDTH-1:0] INIT_BASE = 0  // mem[i] = INIT_BASE + i, if enabled
 )(
     input  logic                      clk,
     input  logic                      rst,
@@ -68,17 +70,24 @@ module axi_slave_memory #(
     // --------------------------------------------------------------
     logic [DATA_WIDTH-1:0] mem [0:MEM_DEPTH-1];
 
+    integer init_i;
+    initial begin
+        if (INIT_ENABLE) begin
+            for (init_i = 0; init_i < MEM_DEPTH; init_i = init_i + 1)
+                mem[init_i] = INIT_BASE + init_i[DATA_WIDTH-1:0];
+        end
+    end
+
     // --------------------------------------------------------------
-    // Read FSM - fixed: RLAST is driven before the handshake,
-    // and RVALID stays high until the next cycle.
+    // Read FSM
     // --------------------------------------------------------------
     localparam R_IDLE = 2'd0, R_SEND = 2'd1;
-    
+
     logic [1:0] r_state;
     logic [7:0] r_cnt;
     logic [ADDR_WIDTH-1:0] r_addr_base;
-    
-    always_ff @(posedge clk or posedge rst) begin
+
+    always @(posedge clk or posedge rst) begin
         if (rst) begin
             r_state     <= R_IDLE;
             ARREADY     <= 1'b0;
@@ -100,7 +109,6 @@ module axi_slave_memory #(
                         r_addr_base <= ARADDR;
                         r_cnt       <= 0;
                         r_state     <= R_SEND;
-                        // Load first beat immediately
                         if ((ARADDR >> 2) < MEM_DEPTH) begin
                             RDATA <= mem[ARADDR >> 2];
                             RRESP <= 2'b00;
@@ -113,12 +121,9 @@ module axi_slave_memory #(
                         RVALID <= 1'b1;
                     end
                 end
-    
+
                 R_SEND: begin
-                
-                    // Keep VALID asserted while sending data
                     RVALID <= 1'b1;
-                    // Wait until master accepts current beat
                     if (RREADY) begin
                         if (r_cnt == ARLEN) begin
                             RVALID  <= 1'b0;
@@ -140,7 +145,7 @@ module axi_slave_memory #(
                         end
                     end
                 end
-    
+
                 default: r_state <= R_IDLE;
             endcase
         end
@@ -155,7 +160,7 @@ module axi_slave_memory #(
     logic [7:0] w_cnt;
     logic [ADDR_WIDTH-1:0] w_addr_base;
 
-    always_ff @(posedge clk or posedge rst) begin
+    always @(posedge clk or posedge rst) begin
         if (rst) begin
             w_state      <= W_IDLE;
             AWREADY      <= 1'b0;
@@ -164,7 +169,7 @@ module axi_slave_memory #(
             BRESP        <= 2'b00;
             w_cnt        <= 0;
             w_addr_base  <= 0;
-			
+
         end else begin
             case (w_state)
                 W_IDLE: begin
@@ -182,22 +187,18 @@ module axi_slave_memory #(
                 end
 
                 W_DATA: begin
-                    WREADY <= 1'b1;   // always ready to accept data
+                    WREADY <= 1'b1;
 
                     if (WVALID && WREADY) begin
-                        // Check address bounds
                         if (((w_addr_base >> 2) + w_cnt) < MEM_DEPTH) begin
-                            // Full-word writes - WSTRB ignored (all ones expected)
                             mem[(w_addr_base >> 2) + w_cnt] <= WDATA;
-                            BRESP <= 2'b00;          // OKAY
+                            BRESP <= 2'b00;
                         end else begin
-                            BRESP <= 2'b10;          // SLVERR
+                            BRESP <= 2'b10;
                         end
 
-                        // Advance counter
                         w_cnt <= w_cnt + 1;
 
-                        // If this is the last beat, move to response
                         if (WLAST) begin
                             WREADY  <= 1'b0;
                             w_state <= W_RESP;
@@ -217,5 +218,6 @@ module axi_slave_memory #(
             endcase
         end
     end
+    
 
 endmodule
