@@ -64,7 +64,7 @@ module axi_read_master #(
 	
 	typedef enum logic [1:0] {
 	    IDLE,   
-		READ_0,
+		//READ_0,
 		READ_1,
 		READ_2
 	} STATE_T;
@@ -98,14 +98,10 @@ module axi_read_master #(
 					resp_err <= 1'b0;
 					if(read_en) begin
 						len_r <= BURST_LEN;
-					    STATE <= READ_0;
+						ARADDR  <= ADDR;
+						ARVALID <= 1'b1;
+						STATE   <= READ_1;
 					end
-				end
-				
-				READ_0: begin
-				    ARADDR  <= ADDR;
-					ARVALID <= 1'b1;
-					STATE   <= READ_1;
 				end
 				
 				READ_1: begin
