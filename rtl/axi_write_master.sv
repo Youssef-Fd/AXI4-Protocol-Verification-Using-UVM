@@ -116,7 +116,6 @@ module axi_write_master #(
                     BREADY <= 1'b0;
                     beat_cnt <= 8'b0;
                     if (write_en) begin
-                        len_w   <= BURST_LEN;
                         AWADDR  <= ADDR;
                         AWVALID <= 1'b1;
                         STATE   <= WRITE_0;
